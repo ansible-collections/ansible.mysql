@@ -1,0 +1,2 @@
+trivial:
+  - Add the shared changelog CI workflow and stage the SonarCloud project configuration.
