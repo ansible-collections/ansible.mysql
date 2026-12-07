@@ -217,7 +217,7 @@ def user_add(cursor, user, host, host_all, password, encrypted,
         if old_user_mgmt or not impl.server_supports_mysql_native_password(cursor):
             query_with_args = "CREATE USER %s@%s IDENTIFIED BY %s", (user, host, password)
         else:
-            cursor.execute("SELECT CONCAT('*', UCASE(SHA1(UNHEX(SHA1(%s)))) AS password", (password,))
+            cursor.execute("SELECT CONCAT('*', UCASE(SHA1(UNHEX(SHA1(%s))))) AS password", (password,))
             encrypted_password = cursor.fetchone()['password']
             query_with_args = "CREATE USER %s@%s IDENTIFIED WITH mysql_native_password AS %s", (user, host, encrypted_password)
     elif plugin and plugin_hash_string:
@@ -347,7 +347,7 @@ def user_mod(cursor, user, host, host_all, password, encrypted,
                         if old_user_mgmt:
                             cursor.execute("SELECT PASSWORD(%s) AS password", (password,))
                         else:
-                            cursor.execute("SELECT CONCAT('*', UCASE(SHA1(UNHEX(SHA1(%s)))) AS password", (password,))
+                            cursor.execute("SELECT CONCAT('*', UCASE(SHA1(UNHEX(SHA1(%s))))) AS password", (password,))
                         encrypted_password = cursor.fetchone()['password']
 
                     if current_pass_hash != encrypted_password:
@@ -1171,11 +1171,11 @@ def attributes_get(cursor, user, host):
     Returns:
         None if the user does not exist or the user has no attributes set, otherwise a dict of attributes set on the user
     """
-    cursor.execute("SELECT attribute FROM INFORMATION_SCHEMA.USER_ATTRIBUTES WHERE user = %s AND host = %s", (user, host))
+    cursor.execute("SELECT attribute AS user_attribute FROM INFORMATION_SCHEMA.USER_ATTRIBUTES WHERE user = %s AND host = %s", (user, host))
 
     r = cursor.fetchone()
     # convert JSON string stored in row into a dict - mysql enforces that user_attributes entires are in JSON format
-    j = json.loads(r['attribute']) if r and r['attribute'] else None
+    j = json.loads(r['user_attribute']) if r and r['user_attribute'] else None
 
     # if the attributes dict is empty, return None instead
     return j if j else None
