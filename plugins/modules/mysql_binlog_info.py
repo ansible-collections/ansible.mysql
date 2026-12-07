@@ -319,7 +319,6 @@ def main():
             'mysql',
             check_hostname=check_hostname,
             connect_timeout=connect_timeout,
-            cursor_class='DictCursor',
         )
     except Exception as e:
         module.fail_json(

@@ -240,7 +240,7 @@ def main():
                                               config_file, ssl_cert, ssl_key, ssl_ca, db,
                                               check_hostname=check_hostname,
                                               connect_timeout=connect_timeout,
-                                              cursor_class='DictCursor', autocommit=autocommit)
+                                              autocommit=autocommit)
     except Exception as e:
         module.fail_json(msg="unable to connect to database, check login_user and "
                              "login_password are correct or %s has the credentials. "
@@ -293,7 +293,7 @@ def main():
 
         try:
             if not already_exists:
-                rows = [dict(row) for row in cursor.fetchall()]
+                rows = cursor.fetchall()
                 # Round-trip through JSON to coerce non-serializable types
                 # (e.g. decimal.Decimal, datetime) to their string representations,
                 # preventing Ansible's exit_json from failing with

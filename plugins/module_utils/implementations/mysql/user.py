@@ -61,11 +61,9 @@ def get_tls_requires(cursor, user, host):
     cursor.execute(query)
     grants = cursor.fetchone()
 
-    # Mysql_info use a DictCursor so we must convert back to a list
-    # otherwise we get KeyError 0
-    if isinstance(grants, dict):
-        grants = list(grants.values())
-    grants_str = ''.join(grants)
+    # SHOW CREATE USER / SHOW GRANTS return a single column with a
+    # statement-dependent name, so take the first (only) value.
+    grants_str = ''.join(grants.values())
 
     pattern = r"(?<=\bREQUIRE\b)(.*?)(?=(?:\bPASSWORD\b|$))"
     requires_match = re.search(pattern, grants_str)

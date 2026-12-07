@@ -780,7 +780,7 @@ def main():
         cursor, db_conn = mysql_connect(module, login_user, login_password,
                                         config_file, ssl_cert, ssl_key, ssl_ca, db,
                                         check_hostname=check_hostname,
-                                        connect_timeout=connect_timeout, cursor_class='DictCursor')
+                                        connect_timeout=connect_timeout)
     except Exception as e:
         msg = ('unable to connect to database using %s %s, check login_user '
                'and login_password are correct or %s has the credentials. '

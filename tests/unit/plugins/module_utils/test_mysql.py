@@ -10,37 +10,37 @@ from ..utils import dummy_cursor_class
 
 
 @pytest.mark.parametrize(
-    'cursor_return_version,cursor_return_type',
+    'cursor_return_version',
     [
-        ('5.7.0-mysql', 'dict'),
-        ('8.0.0-mysql', 'list'),
-        ('10.5.0-mariadb', 'dict'),
-        ('10.5.1-mariadb', 'list'),
+        '5.7.0-mysql',
+        '8.0.0-mysql',
+        '10.5.0-mariadb',
+        '10.5.1-mariadb',
     ]
 )
-def test_get_server_version(cursor_return_version, cursor_return_type):
+def test_get_server_version(cursor_return_version):
     """
-    Test that server versions are handled properly by get_server_version() whether they're returned as a list or dict.
+    Test that server versions are handled properly by get_server_version().
     """
-    cursor = dummy_cursor_class(cursor_return_version, cursor_return_type)
+    cursor = dummy_cursor_class(cursor_return_version)
     assert get_server_version(cursor) == cursor_return_version
 
 
 @pytest.mark.parametrize(
-    'cursor_return_version,cursor_return_type,server_implementation',
+    'cursor_return_version,server_implementation',
     [
-        ('5.7.0-mysql', 'dict', 'mysql'),
-        ('8.0.0-mysql', 'list', 'mysql'),
-        ('10.5.0-mariadb', 'dict', 'mariadb'),
-        ('10.5.1-mariadb', 'list', 'mariadb'),
+        ('5.7.0-mysql', 'mysql'),
+        ('8.0.0-mysql', 'mysql'),
+        ('10.5.0-mariadb', 'mariadb'),
+        ('10.5.1-mariadb', 'mariadb'),
     ]
 )
-def test_get_server_implementation(cursor_return_version, cursor_return_type, server_implementation):
+def test_get_server_implementation(cursor_return_version, server_implementation):
     """
-    Test that server implementation are handled properly by get_server_implementation() whether the server version returned as a list or dict.
+    Test that server implementation are handled properly by get_server_implementation().
     """
     module = MagicMock()
-    cursor = dummy_cursor_class(cursor_return_version, cursor_return_type)
+    cursor = dummy_cursor_class(cursor_return_version)
 
     assert get_server_implementation(module, cursor) == server_implementation
 
@@ -48,7 +48,7 @@ def test_get_server_implementation(cursor_return_version, cursor_return_type, se
 def test_get_server_implementation_warns_on_mariadb():
     """Test that a deprecation warning is emitted when MariaDB is detected."""
     module = MagicMock()
-    cursor = dummy_cursor_class('10.5.0-mariadb', 'dict')
+    cursor = dummy_cursor_class('10.5.0-mariadb')
 
     get_server_implementation(module, cursor)
 
@@ -61,7 +61,7 @@ def test_get_server_implementation_warns_on_mariadb():
 def test_get_server_implementation_no_warning_on_mysql():
     """Test that no warning is emitted when MySQL is detected."""
     module = MagicMock()
-    cursor = dummy_cursor_class('8.0.0-mysql', 'dict')
+    cursor = dummy_cursor_class('8.0.0-mysql')
 
     get_server_implementation(module, cursor)
 

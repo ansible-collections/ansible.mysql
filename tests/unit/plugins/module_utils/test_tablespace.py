@@ -35,19 +35,19 @@ from ansible_collections.ansible.mysql.tests.unit.plugins.utils import dummy_cur
     ]
 )
 def test_get_server_version_tuple(server_version, expected):
-    cursor = dummy_cursor_class(server_version, 'dict')
+    cursor = dummy_cursor_class(server_version)
     assert get_server_version_tuple(cursor) == expected
 
 
 def test_get_server_version_tuple_pads_short_versions():
-    cursor = dummy_cursor_class('8.0-community', 'dict')
+    cursor = dummy_cursor_class('8.0-community')
 
     assert get_server_version_tuple(cursor) == (8, 0, 0)
 
 
 def test_ensure_tablespaces_supported_returns_mysql_version_tuple():
     module = MagicMock()
-    cursor = dummy_cursor_class('8.0.35-mysql', 'dict')
+    cursor = dummy_cursor_class('8.0.35-mysql')
 
     assert ensure_tablespaces_supported(module, cursor) == (8, 0, 35)
     module.fail_json.assert_not_called()
@@ -74,7 +74,7 @@ def test_ensure_tablespaces_supported_fails_for_unsupported_server(monkeypatch):
 def test_ensure_tablespaces_supported_fails_for_old_mysql():
     module = MagicMock()
     module.fail_json.side_effect = RuntimeError
-    cursor = dummy_cursor_class('5.7.5-mysql', 'dict')
+    cursor = dummy_cursor_class('5.7.5-mysql')
 
     with pytest.raises(RuntimeError):
         ensure_tablespaces_supported(module, cursor)

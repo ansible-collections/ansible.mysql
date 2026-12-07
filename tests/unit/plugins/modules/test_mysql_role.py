@@ -28,10 +28,10 @@ module = Module()
 @pytest.mark.parametrize(
     'builder,output',
     [
-        (MariaDBQueryBuilder('role0'), ("SELECT count(*) FROM mysql.user WHERE user = %s AND is_role  = 'Y'", ('role0',))),
-        (MySQLQueryBuilder('role0', '%'), ('SELECT count(*) FROM mysql.user WHERE user = %s AND host = %s', ('role0', '%'))),
-        (MariaDBQueryBuilder('role1'), ("SELECT count(*) FROM mysql.user WHERE user = %s AND is_role  = 'Y'", ('role1',))),
-        (MySQLQueryBuilder('role1', 'fake'), ('SELECT count(*) FROM mysql.user WHERE user = %s AND host = %s', ('role1', 'fake'))),
+        (MariaDBQueryBuilder('role0'), ("SELECT count(*) AS count FROM mysql.user WHERE user = %s AND is_role  = 'Y'", ('role0',))),
+        (MySQLQueryBuilder('role0', '%'), ('SELECT count(*) AS count FROM mysql.user WHERE user = %s AND host = %s', ('role0', '%'))),
+        (MariaDBQueryBuilder('role1'), ("SELECT count(*) AS count FROM mysql.user WHERE user = %s AND is_role  = 'Y'", ('role1',))),
+        (MySQLQueryBuilder('role1', 'fake'), ('SELECT count(*) AS count FROM mysql.user WHERE user = %s AND host = %s', ('role1', 'fake'))),
     ]
 )
 def test_query_builder_role_exists(builder, output):

@@ -45,13 +45,13 @@ class FakeCursor:
         upper = query.strip().upper()
 
         if upper.startswith("SELECT VERSION()"):
-            self._rows = [(self.server_version,)]
+            self._rows = [{'version': self.server_version}]
             return
 
         if upper.startswith("SHOW") and "VARIABLE_NAME" in upper.upper():
             var_name = params[0]
             if var_name in self.variables:
-                self._rows = [(var_name, self.variables[var_name])]
+                self._rows = [{'Variable_name': var_name, 'Value': self.variables[var_name]}]
             else:
                 self._rows = []
             return

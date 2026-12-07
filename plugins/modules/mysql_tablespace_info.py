@@ -254,7 +254,6 @@ def main():
             ssl_ca,
             connect_timeout=connect_timeout,
             check_hostname=check_hostname,
-            cursor_class='DictCursor',
         )
     except Exception as e:
         module.fail_json(msg='unable to connect to database: %s' % to_native(e))
