@@ -1,17 +1,17 @@
 ---
 name: run-tests
-description: Runs and writes tests (sanity, unit, integration) for the ansible.mariadb Ansible collection using ansible-test. Use when asked to run, check, or write tests for a module or utility. Do not use for PR reviews or questions unrelated to testing.
+description: Runs and writes tests (sanity, unit, integration) for the ansible.mysql Ansible collection using ansible-test. Use when asked to run, check, or write tests for a module or utility. Do not use for PR reviews or questions unrelated to testing.
 ---
 
 # Skill: run-tests
 
 ## Purpose
 
-Run and write tests for the `ansible.mariadb` Ansible collection. This skill distinguishes between:
+Run and write tests for the `ansible.mysql` Ansible collection. This skill distinguishes between:
 
 - full CI-parity tests, which require working Podman/Docker;
 - fast sandbox checks, which work without containers;
-- integration tests, which require Podman and live MariaDB containers.
+- integration tests, which require Podman and live MySQL or MariaDB containers.
 
 ## When to Invoke
 
@@ -30,7 +30,7 @@ CI uses two independent ansible-core matrices:
 
 - `.github/workflows/nox.yml` runs antsibull-nox sessions for ansible-core `2.18` to `2.22` and `devel`, configured by `antsibull-nox.toml`.
 - `.github/workflows/certification.yml` runs the Red Hat partner certification workflow. It auto-detects the minimum version from `requires_ansible` in `meta/runtime.yml`. This collection declares `requires_ansible: '>=2.16.0'`, so certification also runs sanity with `stable-2.16`.
-- `.github/workflows/ansible-test-plugins.yml` runs integration tests against MariaDB.
+- `.github/workflows/ansible-test-plugins.yml` runs integration tests against MySQL and MariaDB.
 
 A host `ansible-test --version` proves only that the host version runs. It does not prove compatibility with any other CI matrix entry.
 
@@ -92,7 +92,7 @@ This is always safe and should be run first.
 ### 2. Python compile sanity
 
 ```bash
-ansible-test sanity plugins/modules/mariadb_user.py --local --test compile -v
+ansible-test sanity plugins/modules/mysql_user.py --local --test compile -v
 ```
 
 Use the changed Python files or directories as targets. This works without Podman and without downloading a requirements venv.
@@ -110,14 +110,14 @@ This fallback uses installed ansible-core and pytest from isolated pipx environm
 Run it as one command because `/tmp` is cleared between terminal calls:
 
 ```bash
-mkdir -p /tmp/agent-home && HOME=/tmp/agent-home pipx run --python 3.14 --fetch-python=missing --spec 'pytest' --with 'ansible-core==2.20.7' pytest -q -o pythonpath=../../.. tests/unit/plugins/modules/test_mariadb_info.py
+mkdir -p /tmp/agent-home && HOME=/tmp/agent-home pipx run --python 3.14 --fetch-python=missing --spec 'pytest' --with 'ansible-core==2.20.7' pytest -q -o pythonpath=../../.. tests/unit/plugins/modules/test_mysql_info.py
 ```
 
 Important details:
 
 - `HOME` must be writable for pipx logs and caches. `/tmp/agent-home` works inside a single command.
 - Use a persistent absolute path such as `<absolute-collection-root>/tests/output/agent-home` instead if running multiple commands. Resolve the path with `pwd`; pipx does not reliably accept a relative HOME.
-- pipx clears `PYTHONPATH`. `-o pythonpath=../../..` is required so pytest can import `ansible_collections.ansible.mariadb...` from the collection root.
+- pipx clears `PYTHONPATH`. `-o pythonpath=../../..` is required so pytest can import `ansible_collections.ansible.mysql...` from the collection root.
 - Add connector or test dependencies with repeated `--with` options, for example `--with 'pymysql==1.1.1'`.
 - Replace `ansible-core==2.20.7` with a version supported by the code under test when necessary.
 - Run several unit files in the same pytest invocation to reuse the environment.
@@ -139,21 +139,25 @@ pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-
 pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session build-import-check
 ```
 
-Use the meta sessions to run every version:
+`--session` takes exact session names and accepts several per invocation. Session names do not support glob patterns; use `-k` for keyword filtering:
 
 ```bash
-pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-sanity
-pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-units
+# Latest supported version plus devel: the usual local choice
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-sanity-2.22 ansible-test-sanity-devel
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-units-2.22 ansible-test-units-devel
+
+# Every sanity or units session (slow, duplicates what CI already covers)
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install -k sanity
 ```
 
-`--reuse-existing-virtualenvs --no-install` is the long form of nox's `-R`. Pipx options such as `--refresh` must come before `noxfile.py`.
+`--reuse-existing-virtualenvs --no-install` is the long form of nox's `-R`. Pipx options such as `--refresh` must come before `noxfile.py`. On the first run, omit those options so nox creates the environments under `.nox/`.
 
 ### Direct ansible-test with a matching environment
 
 ```bash
 export ANSIBLE_TEST_PREFER_PODMAN=true
-ansible-test sanity plugins/modules/mariadb_user.py --docker default -v
-ansible-test units tests/unit/plugins/modules/test_mariadb_info.py --docker default -v
+ansible-test sanity plugins/modules/mysql_user.py --docker default -v
+ansible-test units tests/unit/plugins/modules/test_mysql_info.py --docker default -v
 ```
 
 These commands use the ansible-core version installed in the active environment. Check `ansible-test --version` and include it in the report.
@@ -172,7 +176,7 @@ This still requires Podman because the sanity command uses the `default` contain
 
 ## Integration Tests
 
-Integration tests require working Podman and live MariaDB service containers. Do not attempt them when `podman info` fails.
+Integration tests require working Podman and live MySQL or MariaDB service containers. Do not attempt them when `podman info` fails.
 
 Integration tests live under `tests/integration/targets/<module_name>/`. Each target declares `setup_controller` as a dependency in `tests/integration/targets/<name>/meta/main.yml`.
 
@@ -181,16 +185,16 @@ Integration tests live under `tests/integration/targets/<module_name>/`. Each ta
 The Makefile starts one primary and two replica containers:
 
 ```bash
-make ansible="stable-2.18" db_engine_version="11.8.7" connector_name="pymysql" connector_version="1.1.1" target="test_mariadb_user"
+make ansible="devel" db_engine_name="mysql" db_engine_version="9.7.0" connector_name="pymysql" connector_version="1.2.0" target="test_mysql_user"
 ```
 
-Key options: `db_engine_version`, `connector_name`, `connector_version`, `target`, `keep_containers_alive=1`, `continue_on_errors=1`. See `TESTING.md` for all choices.
+Run a single recent combination locally and let CI cover the matrix. Key options: `db_engine_name`, `db_engine_version`, `connector_name`, `connector_version`, `target`, `keep_containers_alive=1`, `continue_on_errors=1`. See the Makefile options table in `TESTING.md` for all choices.
 
 ### Direct ansible-test path
 
 ```bash
-ansible-test integration test_mariadb_db --docker default -vvv
-ansible-test integration test_mariadb_user --docker default -vvv
+ansible-test integration test_mysql_db --docker default -vvv
+ansible-test integration test_mysql_user --docker default -vvv
 ```
 
 If the sandbox cannot run Podman, state that integration tests were not run and why. Do not replace them with unit tests and call the change fully validated.
@@ -213,16 +217,16 @@ Every integration test target must follow this sequence:
 
 1. Call the module under test → `register: result`
 2. Assert on `result` using `ansible.builtin.assert`
-3. Verify the resulting database state by querying via `ansible.mariadb.mariadb_query` → `register: result` → `ansible.builtin.assert`
+3. Verify the resulting database state by querying via `ansible.mysql.mysql_query` → `register: result` → `ansible.builtin.assert`
 4. Repeat the relevant check in `check_mode: true`
 
 ```yaml
 - name: Create database in check mode
   check_mode: true
-  ansible.mariadb.mariadb_db:
+  ansible.mysql.mysql_db:
     name: testdb
     state: present
-  register: result
+    register: result
 
 - name: Assert changed
   ansible.builtin.assert:
@@ -230,7 +234,7 @@ Every integration test target must follow this sequence:
       - result is changed
 
 - name: Verify DB does not exist yet
-  ansible.mariadb.mariadb_query:
+  ansible.mysql.mysql_query:
     query: "SHOW DATABASES LIKE 'testdb'"
   register: result
 
@@ -240,10 +244,10 @@ Every integration test target must follow this sequence:
       - result.query_result[0] | length == 0
 
 - name: Create database in real mode
-  ansible.mariadb.mariadb_db:
+  ansible.mysql.mysql_db:
     name: testdb
     state: present
-  register: result
+    register: result
 
 - name: Assert changed
   ansible.builtin.assert:
@@ -251,7 +255,7 @@ Every integration test target must follow this sequence:
       - result is changed
 
 - name: Verify DB exists
-  ansible.mariadb.mariadb_query:
+  ansible.mysql.mysql_query:
     query: "SHOW DATABASES LIKE 'testdb'"
   register: result
 
