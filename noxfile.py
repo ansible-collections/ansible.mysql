@@ -2,10 +2,11 @@
 # dependencies for running this Python script:
 #
 # /// script
-# dependencies = ["nox>=2025.02.09", "antsibull-nox"]
+# dependencies = ["nox[pbs]>=2025.02.09", "antsibull-nox"]
 # ///
 
 import sys
+
 import nox
 
 # We try to import antsibull-nox, and if that doesn't work, provide a more useful

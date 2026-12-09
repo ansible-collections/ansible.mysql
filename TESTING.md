@@ -1,14 +1,117 @@
 # Tests
 
-This collection uses GitHub Actions to run ansible-test to validate its content. Three type of tests are used: Sanity, Integration and Units.
 
-The tests covers plugins and roles (no role available yet, but tests are ready) and can be found here:
+This collection uses GitHub Actions and ansible-test to validate its content. Three types of tests are used: Sanity, Integration and Units.
 
-- Plugins: *.github/workflows/ansible-test-plugins.yml*
-- Roles: *.github/workflows/ansible-test-roles.yml* (unused yet)
+The tests cover plugins and roles (no role available yet, but tests are ready).
 
-Everytime you push on your fork or you create a pull request, both workflows runs. You can see the output on the "Actions" tab.
+## CI workflows
 
+The workflows are:
+
+| Workflow | Checks | ansible-core versions |
+| --- | --- | --- |
+| `.github/workflows/nox.yml` | ansible-lint, Galaxy import, sanity, units | `2.18` to `2.22` and `devel` |
+| `.github/workflows/certification.yml` | Red Hat partner certification checks | Auto-detected from `meta/runtime.yml` |
+| `.github/workflows/ansible-test-plugins.yml` | Integration tests against MariaDB | `stable-2.18` to `stable-2.22` and `devel` |
+
+`.github/workflows/ansible-test-roles.yml.off` contains role tests that are unused yet.
+
+### Why the certification workflow tests ansible-core 2.16
+
+The ansible-core versions in the `nox.yml` and certification workflows are configured separately:
+
+- `antsibull-nox.toml` sets `min_version = "2.18"` for the nox sanity and unit sessions.
+- The certification reusable workflow has its own list of sanity versions (`stable-2.16`, `stable-2.18`, `stable-2.20`) and filters it using `requires_ansible` from `meta/runtime.yml`.
+- This collection declares `requires_ansible: '>=2.16.0'`, so the certification workflow runs sanity tests with `stable-2.16`, `stable-2.18`, and `stable-2.20`.
+
+The reusable workflow also defaults its build/import and ansible-lint jobs to ansible-core `2.16.19`.
+
+A job displayed as `call / Sanity (Ⓐstable-2.16) (Python 3.12)` therefore comes from `certification.yml`, not from the sanity matrix in `nox.yml`. Do not disable it unless the collection stops supporting ansible-core 2.16; it validates a version that the collection claims to support.
+
+Every time you push to your fork or create a pull request, these workflows run. You can see the output on the "Actions" tab.
+
+## Local workstation setup
+
+The examples below use Linux with rootless Podman. Docker also works; install Docker instead of Podman and omit `ANSIBLE_TEST_PREFER_PODMAN`.
+
+The recommended local workflow is [antsibull-nox](https://docs.ansible.com/projects/antsibull-nox/). It creates isolated virtual environments and installs the exact tools needed by each session. In particular, you do not need to install `ansible-lint` or a specific `ansible-test` version on your workstation: the `ansible-lint` session installs ansible-lint, and each `ansible-test-*` session installs its own ansible-core version and runs ansible-test with the `default` container.
+
+The `noxfile.py` metadata declares the `nox[pbs]` extra. If an ansible-core session needs a Python version that is not installed, nox downloads a standalone Python build under `~/.local/share/nox/pythons`. This does not replace the system Python, does not install versioned Python packages, and works even when the Python used by `pipx` is too new for ansible-core.
+
+### Install the prerequisites
+
+Fedora:
+
+```bash
+sudo dnf install make pipx podman python3
+```
+
+Debian/Ubuntu:
+
+```bash
+sudo apt update
+sudo apt install make pipx podman python3
+```
+
+macOS with Homebrew:
+
+```bash
+brew install make pipx podman
+```
+
+Then make pipx applications available:
+
+```bash
+pipx ensurepath
+```
+
+Verify that Podman works:
+
+```bash
+podman info
+```
+
+Use rootless Podman and make ansible-test prefer it over Docker:
+
+```bash
+export ANSIBLE_TEST_PREFER_PODMAN=true
+```
+
+### List and run the CI sessions
+
+Run these commands from the collection root, which must be at `ansible_collections/ansible/mysql/` under a directory on `ANSIBLE_COLLECTIONS_PATHS`.
+
+Options after `noxfile.py` are passed to nox. Pipx options such as `--refresh` must come before the script name. The earlier `-Re SESSION` form was nox's `-R` (`--reuse-existing-virtualenvs --no-install`) plus `-e` (`--session`); it was not a pipx option because it appeared after the script.
+
+```bash
+# List every session defined by noxfile.py and antsibull-nox.toml
+pipx run noxfile.py --list
+
+# Run ansible-lint in its isolated environment
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-lint
+
+# Run Galaxy build/import checks
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session build-import-check
+
+# Run sanity or units with a specific ansible-core version
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-sanity-2.18
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-units-2.18
+```
+
+`.nox/` is created in the collection root and contains the session environments. Add `--list` to any `pipx run noxfile.py` invocation to see the available version-specific session names.
+
+If nox prints `uv binary not found` and then installs a Python build, that is expected: nox is using the `pbs` extra instead of uv as its interpreter downloader. If it instead says that nox was installed without the `[pbs]` extra, you are running an older cached environment. Pipx builds a fresh environment when the script dependency list changes; force it with `pipx run --refresh noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-sanity-2.18` if necessary.
+
+### Reproduce the certification stable-2.16 sanity run
+
+The certification workflow is not controlled by `antsibull-nox.toml`, so it is not available as a nox session. Pipx can download a standalone Python build with `--fetch-python=missing`. This installs it in pipx's user cache, not in the system Python.
+
+```bash
+export ANSIBLE_TEST_PREFER_PODMAN=true
+pipx run --python 3.12 --fetch-python=missing --spec 'ansible-core==2.16.19' ansible-test --version
+pipx run --python 3.12 --fetch-python=missing --spec 'ansible-core==2.16.19' ansible-test sanity --docker default -v
+```
 
 ## Integration tests
 
@@ -144,3 +247,49 @@ python run_all_tests.py
 New components version should be added to this file: [.github/workflows/ansible-test-plugins.yml](https://github.com/ansible-collections/ansible.mysql/tree/main/.github/workflows)
 
 Be careful to not add too much tests. The matrix creates an exponential number of virtual machines!
+
+## Sanity tests
+
+The recommended way to run the same sanity versions as the nox workflow is to use the nox sessions:
+
+```bash
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-sanity-2.18
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-sanity-2.19
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-sanity-2.20
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-sanity-2.21
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-sanity-2.22
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-sanity-devel
+```
+
+You can still invoke ansible-test directly, but it runs the ansible-core version installed in the active environment, which may differ from every CI job:
+
+```bash
+# Shows which ansible-core and ansible-test version will run
+ansible-test --version
+
+# Check one file or the whole collection
+ansible-test sanity path/to/changed_file.py --docker default -v
+ansible-test sanity --docker default -v
+```
+
+## Unit tests
+
+Unit tests live under `tests/unit/plugins/` and use the **PyTest** framework. Every new function or class method MUST have a corresponding unit test.
+
+The recommended way to run the same unit-test versions as CI is to use the nox sessions:
+
+```bash
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-units-2.18
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-units-2.19
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-units-2.20
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-units-2.21
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-units-2.22
+pipx run noxfile.py --reuse-existing-virtualenvs --no-install --session ansible-test-units-devel
+```
+
+Alternatively, from a matching ansible-core environment, run all unit tests or a single test file:
+
+```bash
+ansible-test units --docker default -v
+ansible-test units tests/unit/plugins/unit_test_file.py --docker default -v
+```
