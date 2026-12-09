@@ -16,6 +16,7 @@ pipx run noxfile.py --session ansible-test-sanity-2.22 ansible-test-sanity-devel
 
 # 2. Units: same two versions
 pipx run noxfile.py --session ansible-test-units-2.22 ansible-test-units-devel
+# Add --reuse-existing-virtualenvs --no-install on later runs to skip re-installing
 
 # 3. Integration: latest MySQL, latest Ansible, latest connector
 make ansible="devel" db_engine_name="mysql" db_engine_version="9.7.0" connector_name="pymysql" connector_version="1.2.0"
