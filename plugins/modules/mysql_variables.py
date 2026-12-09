@@ -117,7 +117,7 @@ executed_queries = []
 
 def check_mysqld_auto(module, cursor, mysqlvar):
     """Check variable's value in mysqld-auto.cnf."""
-    query = ("SELECT VARIABLE_VALUE "
+    query = ("SELECT VARIABLE_VALUE AS variable_value "
              "FROM performance_schema.persisted_variables "
              "WHERE VARIABLE_NAME = %s")
     try:
@@ -128,7 +128,7 @@ def check_mysqld_auto(module, cursor, mysqlvar):
             module.fail_json(msg='Server version must be 8.0 or greater.')
 
     if res:
-        return res[0]
+        return res['variable_value']
     else:
         return None
 
@@ -163,7 +163,7 @@ def getvariable(cursor, mysqlvar):
     cursor.execute("SHOW VARIABLES WHERE Variable_name = %s", (mysqlvar,))
     mysqlvar_val = cursor.fetchall()
     if len(mysqlvar_val) == 1:
-        return mysqlvar_val[0][1]
+        return mysqlvar_val[0]['Value']
     else:
         return None
 

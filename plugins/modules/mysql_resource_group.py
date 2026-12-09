@@ -321,7 +321,6 @@ def main():
             ssl_ca,
             connect_timeout=connect_timeout,
             check_hostname=check_hostname,
-            cursor_class='DictCursor',
             autocommit=True,
         )
     except Exception as e:

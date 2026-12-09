@@ -426,9 +426,9 @@ class DbServer():
         Returns:
             library: Depending on a server type (MySQL or MariaDB).
         """
-        self.cursor.execute("SELECT VERSION()")
+        self.cursor.execute("SELECT VERSION() AS version")
 
-        if 'mariadb' in self.cursor.fetchone()[0].lower():
+        if 'mariadb' in self.cursor.fetchone()['version'].lower():
             import ansible_collections.ansible.mysql.plugins.module_utils.implementations.mariadb.role as role_impl
         else:
             import ansible_collections.ansible.mysql.plugins.module_utils.implementations.mysql.role as role_impl
@@ -458,7 +458,7 @@ class DbServer():
             list: List of tuples (username, hostname).
         """
         self.cursor.execute('SELECT User, Host FROM mysql.user')
-        return self.cursor.fetchall()
+        return [(row['User'], row['Host']) for row in self.cursor.fetchall()]
 
     def get_users(self):
         """Get set of tuples (username, hostname) existing in a DB.
@@ -507,7 +507,7 @@ class MySQLQueryBuilder():
         Returns:
             tuple: (query_string, tuple_containing_parameters).
         """
-        return 'SELECT count(*) FROM mysql.user WHERE user = %s AND host = %s', (self.name, self.host)
+        return 'SELECT count(*) AS count FROM mysql.user WHERE user = %s AND host = %s', (self.name, self.host)
 
     def role_grant(self, user):
         """Return a query to grant a role to a user or a role.
@@ -568,7 +568,7 @@ class MariaDBQueryBuilder():
         Returns:
             tuple: (query_string, tuple_containing_parameters).
         """
-        return "SELECT count(*) FROM mysql.user WHERE user = %s AND is_role  = 'Y'", (self.name,)
+        return "SELECT count(*) AS count FROM mysql.user WHERE user = %s AND is_role  = 'Y'", (self.name,)
 
     def role_grant(self, user):
         """Return a query to grant a role to a user or role.
@@ -706,7 +706,8 @@ class MariaDBRoleImpl():
                  "WHERE Role = %s and Admin_option = 'Y'")
 
         self.cursor.execute(query, (self.name,))
-        return self.cursor.fetchone()
+        row = self.cursor.fetchone()
+        return row['User'], row['Host']
 
     def set_admin(self, admin):
         """Set an admin of a role.
@@ -779,7 +780,7 @@ class Role():
             bool: True if the role exists, False if it does not.
         """
         self.cursor.execute(*self.q_builder.role_exists())
-        return self.cursor.fetchone()[0] > 0
+        return self.cursor.fetchone()['count'] > 0
 
     def add(self, users, privs, check_mode=False, admin=False,
             set_default_role_all=True):
@@ -973,7 +974,7 @@ class Role():
             self.cursor.execute('select user, host from mysql.roles_mapping where role = %s', (self.name,))
         else:
             self.cursor.execute('select TO_USER as user, TO_HOST as host from mysql.role_edges where FROM_USER = %s', (self.name,))
-        return set(self.cursor.fetchall())
+        return {(row['user'], row['host']) for row in self.cursor.fetchall()}
 
 
 def main():

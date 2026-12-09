@@ -238,7 +238,6 @@ def _connect(module):
         module.params['client_key'],
         module.params['ca_cert'],
         'mysql',
-        cursor_class='DictCursor',
         connect_timeout=module.params['connect_timeout'],
         check_hostname=module.params['check_hostname'],
     )

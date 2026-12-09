@@ -94,7 +94,7 @@ class FakeCursor(object):
         if query == "SHOW GLOBAL VARIABLES WHERE Variable_name = %s":
             variable_name = params[0]
             if variable_name in self.variables:
-                self._rows = [(variable_name, self.variables[variable_name])]
+                self._rows = [{'Variable_name': variable_name, 'Value': self.variables[variable_name]}]
             else:
                 self._rows = []
             return

@@ -85,7 +85,7 @@ def parse_from_mysql_config_file(cnf):
 
 
 def mysql_connect(module, login_user=None, login_password=None, config_file='', ssl_cert=None,
-                  ssl_key=None, ssl_ca=None, db=None, cursor_class=None, connect_timeout=30,
+                  ssl_key=None, ssl_ca=None, db=None, connect_timeout=30,
                   autocommit=False, config_overrides_defaults=False, check_hostname=None):
     config = {}
 
@@ -179,10 +179,9 @@ def mysql_connect(module, login_user=None, login_password=None, config_file='', 
     db_connection.__class__.__del__ = _conn_patch
     # Patched
 
-    if cursor_class == 'DictCursor':
-        return db_connection.cursor(**{_mysql_cursor_param: mysql_driver.cursors.DictCursor}), db_connection
-    else:
-        return db_connection.cursor(), db_connection
+    # Dictionary cursors are used for all internal database access,
+    # so rows are accessed by column name instead of position.
+    return db_connection.cursor(**{_mysql_cursor_param: mysql_driver.cursors.DictCursor}), db_connection
 
 
 def mysql_common_argument_spec():
@@ -204,14 +203,7 @@ def mysql_common_argument_spec():
 def get_server_version(cursor):
     """Returns a string representation of the server version."""
     cursor.execute("SELECT VERSION() AS version")
-    result = cursor.fetchone()
-
-    if isinstance(result, dict):
-        version_str = result['version']
-    else:
-        version_str = result[0]
-
-    return version_str
+    return cursor.fetchone()['version']
 
 
 def get_server_implementation(module, cursor):

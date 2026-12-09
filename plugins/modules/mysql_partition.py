@@ -625,7 +625,6 @@ def main():
             module.params['ca_cert'],
             connect_timeout=module.params['connect_timeout'],
             check_hostname=module.params['check_hostname'],
-            cursor_class='DictCursor',
             autocommit=True,
         )
     except Exception as e:

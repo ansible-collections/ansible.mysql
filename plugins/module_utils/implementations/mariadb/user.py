@@ -55,27 +55,25 @@ def get_tls_requires(cursor, user, host):
     cursor.execute(query, (user, host))
     res = cursor.fetchone()
 
-    # Mysql_info use a DictCursor so we must convert back to a list
-    # otherwise we get KeyError 0
-    if isinstance(res, dict):
-        res = list(res.values())
-
-    # When user don't require SSL, res value is: ('', '', '', '')
-    if not any(res):
+    if res is None:
         return None
 
-    if res[0] == 'ANY':
+    # When user don't require SSL, res values are: ('', '', '', '')
+    if not any(res.values()):
+        return None
+
+    if res['ssl_type'] == 'ANY':
         tls_requires['SSL'] = None
 
-    if res[0] == 'X509':
+    if res['ssl_type'] == 'X509':
         tls_requires['X509'] = None
 
-    if res[1]:
-        tls_requires['CIPHER'] = res[1]
+    if res['ssl_cipher']:
+        tls_requires['CIPHER'] = res['ssl_cipher']
 
-    if res[2]:
-        tls_requires['ISSUER'] = res[2]
+    if res['x509_issuer']:
+        tls_requires['ISSUER'] = res['x509_issuer']
 
-    if res[3]:
-        tls_requires['SUBJECT'] = res[3]
+    if res['x509_subject']:
+        tls_requires['SUBJECT'] = res['x509_subject']
     return tls_requires

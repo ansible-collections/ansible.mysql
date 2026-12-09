@@ -217,7 +217,7 @@ def normalize_int_value(value):
 def get_variable(cursor, mysqlvar):
     cursor.execute("SHOW GLOBAL VARIABLES WHERE Variable_name = %s", (mysqlvar,))
     rows = cursor.fetchall()
-    return rows[0][1] if rows else None
+    return rows[0]['Value'] if rows else None
 
 
 def set_variable(cursor, mysqlvar, value, mode):

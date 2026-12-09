@@ -11,14 +11,14 @@ from ..utils import dummy_cursor_class
 
 
 @pytest.mark.parametrize(
-    'f_output,c_output,c_ret_type',
+    'f_output,c_output',
     [
-        (False, '10.5.0-mariadb', 'dict'),
-        (True, '10.5.1-mariadb', 'dict'),
-        (True, '10.6.0-mariadb', 'dict'),
-        (True, '11.5.1-mariadb', 'dict'),
+        (False, '10.5.0-mariadb'),
+        (True, '10.5.1-mariadb'),
+        (True, '10.6.0-mariadb'),
+        (True, '11.5.1-mariadb'),
     ]
 )
-def test_uses_replica_terminology(f_output, c_output, c_ret_type):
-    cursor = dummy_cursor_class(c_output, c_ret_type)
+def test_uses_replica_terminology(f_output, c_output):
+    cursor = dummy_cursor_class(c_output)
     assert uses_replica_terminology(cursor) == f_output

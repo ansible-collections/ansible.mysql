@@ -1,0 +1,2 @@
+trivial:
+  - Standardized internal database access on dictionary cursors (DictCursor) for all modules (https://github.com/ansible-collections/ansible.mariadb/issues/57).

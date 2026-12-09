@@ -136,7 +136,7 @@ class FakeCursor(object):
             if self.default_master_connection:
                 active_variables = self.connection_variables.get(self.default_master_connection, {})
             if variable_name in active_variables:
-                self._rows = [(variable_name, active_variables[variable_name])]
+                self._rows = [{'Variable_name': variable_name, 'Value': active_variables[variable_name]}]
             else:
                 self._rows = []
             return
@@ -508,12 +508,12 @@ def test_get_mariadb_filter_values_reads_global_variables_without_connection_nam
     _require_module()
 
     cursor = CursorStub([
-        [('app,reporting',)],
-        [('',)],
-        [('app.orders',)],
-        [('',)],
-        [('reporting.sales_%',)],
-        [('',)],
+        [{'Value': 'app,reporting'}],
+        [{'Value': ''}],
+        [{'Value': 'app.orders'}],
+        [{'Value': ''}],
+        [{'Value': 'reporting.sales_%'}],
+        [{'Value': ''}],
     ])
 
     assert get_mariadb_filter_values(ModuleStub(), cursor, '10.11.0-MariaDB') == {

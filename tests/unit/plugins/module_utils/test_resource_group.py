@@ -24,7 +24,7 @@ from ..utils import dummy_cursor_class
     ]
 )
 def test_get_server_version_tuple(server_version, expected):
-    cursor = dummy_cursor_class(server_version, 'dict')
+    cursor = dummy_cursor_class(server_version)
     assert get_server_version_tuple(cursor) == expected
 
 

@@ -420,7 +420,6 @@ def test_main_creates_tablespace_in_check_mode_with_predicted_result(monkeypatch
             'encryption': 'Y',
         },
     }
-    assert connect_kwargs['cursor_class'] == 'DictCursor'
     assert connect_kwargs['autocommit'] is True
 
 

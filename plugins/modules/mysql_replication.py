@@ -558,7 +558,7 @@ def main():
 
     try:
         cursor, db_conn = mysql_connect(module, login_user, login_password, config_file,
-                                        ssl_cert, ssl_key, ssl_ca, None, cursor_class='DictCursor',
+                                        ssl_cert, ssl_key, ssl_ca, None,
                                         connect_timeout=connect_timeout, check_hostname=check_hostname)
     except Exception as e:
         if os.path.exists(config_file):

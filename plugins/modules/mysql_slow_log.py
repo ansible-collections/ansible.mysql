@@ -164,7 +164,7 @@ def get_variable(cursor, mysqlvar):
     cursor.execute("SHOW GLOBAL VARIABLES WHERE Variable_name = %s", (mysqlvar,))
     mysqlvar_val = cursor.fetchall()
     if len(mysqlvar_val) == 1:
-        return mysqlvar_val[0][1]
+        return mysqlvar_val[0]['Value']
     else:
         return None
 
