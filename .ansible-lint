@@ -2,3 +2,4 @@ exclude_paths:
   - changelogs/
   - tests/
   - .github/
+  - .nox/

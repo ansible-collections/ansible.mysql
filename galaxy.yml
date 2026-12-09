@@ -25,6 +25,7 @@ build_ignore:
   - .claude
   - .gitignore
   - .venv
+  - .nox
   - AGENTS.md
   - antsibull-nox.toml
   - codecov.yml
