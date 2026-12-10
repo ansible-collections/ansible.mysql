@@ -87,6 +87,32 @@ def parse_from_mysql_config_file(cnf):
 def mysql_connect(module, login_user=None, login_password=None, config_file='', ssl_cert=None,
                   ssl_key=None, ssl_ca=None, db=None, connect_timeout=30,
                   autocommit=False, config_overrides_defaults=False, check_hostname=None):
+    """Connect to the server.
+
+    When the check_implicit_admin option is set, a root/nopassword login is tried first.
+    That option is intended for local testing, where using a password is impractical; the
+    fallback is only used when the server rejects the root/nopassword login. The option is
+    cleared on fallback so callers can select matching credentials for command line clients
+    without probing the server again.
+    """
+    if module.params['check_implicit_admin']:
+        try:
+            return mysql_connect_raw(module, 'root', '', config_file, ssl_cert, ssl_key, ssl_ca, db,
+                                     connect_timeout=connect_timeout, autocommit=autocommit,
+                                     config_overrides_defaults=config_overrides_defaults,
+                                     check_hostname=check_hostname)
+        except Exception:
+            module.params['check_implicit_admin'] = False
+
+    return mysql_connect_raw(module, login_user, login_password, config_file, ssl_cert, ssl_key, ssl_ca, db,
+                             connect_timeout=connect_timeout, autocommit=autocommit,
+                             config_overrides_defaults=config_overrides_defaults,
+                             check_hostname=check_hostname)
+
+
+def mysql_connect_raw(module, login_user=None, login_password=None, config_file='', ssl_cert=None,
+                      ssl_key=None, ssl_ca=None, db=None, connect_timeout=30,
+                      autocommit=False, config_overrides_defaults=False, check_hostname=None):
     config = {}
 
     if config_file and os.path.exists(config_file):
@@ -197,6 +223,7 @@ def mysql_common_argument_spec():
         client_key=dict(type='path', aliases=['ssl_key']),
         ca_cert=dict(type='path', aliases=['ssl_ca']),
         check_hostname=dict(type='bool', default=None),
+        check_implicit_admin=dict(type='bool', default=False),
     )
 
 
