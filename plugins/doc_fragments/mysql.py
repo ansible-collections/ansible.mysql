@@ -81,7 +81,7 @@ options:
         It only attempts to log in as C(root) with an empty password; whether that succeeds is determined by the server's
         account and authentication configuration.
       - Added in 0.1.0 for M(ansible.mariadb.mariadb_db), M(ansible.mariadb.mariadb_role) and M(ansible.mariadb.mariadb_user).
-      - Since 7.0.0 supported by all modules.
+      - Since 5.3.0 supported by all modules.
     type: bool
     default: false
     version_added: '0.1.0'
