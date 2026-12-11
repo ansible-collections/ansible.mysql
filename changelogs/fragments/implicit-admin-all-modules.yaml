@@ -1,0 +1,2 @@
+minor_changes:
+  - check_implicit_admin is now supported by all modules.
