@@ -1,0 +1,122 @@
+---
+
+# https://github.com/ansible-collections/ansible.mysql/issues/778
+# mysql_role with force_context: the role statements run with the mysql
+# database as context, so a replication filter on mysql skips them. Without
+# it, a CREATE ROLE for a role that already exists on the replica breaks
+# replication.
+- vars:
+    mysql_parameters: &mysql_params
+      login_user: '{{ mysql_user }}'
+      login_password: '{{ mysql_password }}'
+      login_host: '{{ mysql_host }}'
+      login_port: '{{ mysql_primary_port }}'
+  block:
+
+    # Replication is stopped and has no filter after issue-265.yml
+    - name: Create replication filter MySQL
+      shell: "echo \"CHANGE REPLICATION FILTER REPLICATE_IGNORE_DB = (mysql);\" | {{ mysql_command_wo_port }} -P{{ mysql_replica1_port }}"
+      when: db_engine == 'mysql'
+
+    - name: Create replication filter MariaDB
+      shell: "echo \"SET GLOBAL replicate_ignore_db = 'mysql';\" | {{ mysql_command_wo_port }} -P{{ mysql_replica1_port }}"
+      when: db_engine == 'mariadb'
+
+    - name: Start replica
+      mysql_replication:
+        <<: *mysql_params
+        login_port: '{{ mysql_replica1_port }}'
+        mode: startreplica
+
+    - name: Create the role on the replica only
+      mysql_role:
+        <<: *mysql_params
+        login_port: '{{ mysql_replica1_port }}'
+        name: '{{ role_name_778 }}'
+        sql_log_bin: false
+
+    - name: Create the same role on the primary with force_context
+      mysql_role:
+        <<: *mysql_params
+        name: '{{ role_name_778 }}'
+        force_context: true
+      register: result
+
+    - assert:
+        that:
+          - result is changed
+
+    - name: Create a marker database on the primary
+      mysql_query:
+        <<: *mysql_params
+        query: 'CREATE DATABASE {{ marker_db_778 }}'
+
+    # The replica applies events in order, so once the marker arrives the
+    # CREATE ROLE was either skipped or applied. If it was applied, the
+    # replica's SQL thread stopped on "Operation CREATE ROLE failed" and the
+    # marker never arrives.
+    - name: Wait for the marker database on the replica
+      mysql_query:
+        <<: *mysql_params
+        login_port: '{{ mysql_replica1_port }}'
+        query: "SHOW DATABASES LIKE '{{ marker_db_778 }}'"
+      register: result
+      until: result.rowcount[0] == 1
+      retries: 10
+      delay: 1
+
+    - name: Drop the role on the primary with force_context
+      mysql_role:
+        <<: *mysql_params
+        name: '{{ role_name_778 }}'
+        state: absent
+        force_context: true
+
+    - name: Check the replica still has its own role
+      mysql_query:
+        <<: *mysql_params
+        login_port: '{{ mysql_replica1_port }}'
+        query: "SELECT user FROM mysql.user WHERE user = '{{ role_name_778 }}'"
+      register: result
+
+    - assert:
+        that:
+          - result.rowcount[0] == 1
+
+    - name: Drop the role on the replica
+      mysql_role:
+        <<: *mysql_params
+        login_port: '{{ mysql_replica1_port }}'
+        name: '{{ role_name_778 }}'
+        state: absent
+        sql_log_bin: false
+
+    - name: Drop the marker database on the primary
+      mysql_query:
+        <<: *mysql_params
+        query: 'DROP DATABASE {{ marker_db_778 }}'
+
+    - name: Wait for the marker database to be gone on the replica
+      mysql_query:
+        <<: *mysql_params
+        login_port: '{{ mysql_replica1_port }}'
+        query: "SHOW DATABASES LIKE '{{ marker_db_778 }}'"
+      register: result
+      until: result.rowcount[0] == 0
+      retries: 10
+      delay: 1
+
+    # Restore normal replica1 operation
+    - name: Stop replica
+      mysql_replication:
+        <<: *mysql_params
+        login_port: '{{ mysql_replica1_port }}'
+        mode: stopreplica
+
+    - name: Remove replication filter MySQL
+      shell: "echo \"CHANGE REPLICATION FILTER REPLICATE_IGNORE_DB = ();\" | {{ mysql_command_wo_port }} -P{{ mysql_replica1_port }}"
+      when: db_engine == 'mysql'
+
+    - name: Remove replication filter MariaDB
+      shell: "echo \"SET GLOBAL replicate_ignore_db = '';\" | {{ mysql_command_wo_port }} -P{{ mysql_replica1_port }}"
+      when: db_engine == 'mariadb'
