@@ -18,8 +18,10 @@
 - include_tasks: issue-265.yml
   when: db_version is version('9.0', '<') or db_engine == 'mariadb'
 
-# Tests of force_context in mysql_role, same requirements as issue-265.yml
-- include_tasks: issue-778.yml
+# Tests of force_context in mysql_role. Skipped on MySQL 9.0+ for the same
+# reason as issue-265.yml (no SSL for replication in the test containers),
+# not because of anything in the module.
+- include_tasks: issue-778-role-force-context.yml
   when: db_version is version('9.0', '<') or db_engine == 'mariadb'
 
 # primary_ssl_verify_server_cert
