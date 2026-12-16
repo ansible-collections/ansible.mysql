@@ -15,3 +15,6 @@ test_channel: test_channel-1
 
 user_name_1: 'db_user1'
 user_password_1: 'gadfFDSdtTU^Sdfuj'
+
+role_name_778: 'role_778'
+marker_db_778: 'marker_778'
