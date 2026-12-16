@@ -73,6 +73,18 @@ options:
       - Requires pymysql >= 0.7.11.
     type: bool
     version_added: '1.1.0'
+  check_implicit_admin:
+    description:
+      - Check whether the server allows logging in as C(root) without a password before trying the supplied O(login_user)/O(login_password).
+      - This is intended for local testing, where using a password is impractical.
+      - Note that this option does not enable a I(login_unix_socket) connection or the C(unix_socket) authentication plugin.
+        It only attempts to log in as C(root) with an empty password; whether that succeeds is determined by the server's
+        account and authentication configuration.
+      - Added in 0.1.0 for M(ansible.mariadb.mariadb_db), M(ansible.mariadb.mariadb_role) and M(ansible.mariadb.mariadb_user).
+      - Since 5.3.0 supported by all modules.
+    type: bool
+    default: false
+    version_added: '0.1.0'
 requirements:
    - PyMySQL (Python 2.7 and Python 3.x)
 notes:

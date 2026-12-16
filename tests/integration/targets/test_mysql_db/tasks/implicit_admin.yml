@@ -1,0 +1,147 @@
+---
+- name: Implicit admin | Test root without a password over TCP
+  block:
+
+    - name: Implicit admin | Connect with root password despite implicit admin
+      ansible.mysql.mysql_query:
+        login_user: '{{ mysql_user }}'
+        login_password: '{{ mysql_password }}'
+        login_host: '{{ mysql_host }}'
+        login_port: '{{ mysql_primary_port }}'
+        check_implicit_admin: true
+        query: 'SELECT CURRENT_USER() AS authenticated_user'
+      register: implicit_admin_connection
+
+    - name: Implicit admin | Assert root authenticated with password
+      ansible.builtin.assert:
+        that:
+          - implicit_admin_connection.query_result[0][0].authenticated_user == 'root@%'
+
+    # mysql_user can't be used to empty a password
+    - name: Implicit admin | Empty the root TCP account password
+      ansible.mysql.mysql_query:
+        login_user: '{{ mysql_user }}'
+        login_password: '{{ mysql_password }}'
+        login_host: '{{ mysql_host }}'
+        login_port: '{{ mysql_primary_port }}'
+        query: "ALTER USER 'root'@'%' IDENTIFIED BY ''"
+
+    - name: Implicit admin | Connect with unusable fallback credentials
+      ansible.mysql.mysql_query:
+        login_user: 'invalid_fallback_user'
+        login_password: 'invalid_fallback_password'
+        login_host: '{{ mysql_host }}'
+        login_port: '{{ mysql_primary_port }}'
+        check_implicit_admin: true
+        query: 'SELECT CURRENT_USER() AS authenticated_user'
+      register: implicit_admin_connection
+
+    - name: Implicit admin | Assert root authenticated without a password
+      ansible.builtin.assert:
+        that:
+          - implicit_admin_connection.query_result[0][0].authenticated_user == 'root@%'
+
+    - name: Implicit admin | Create a database with unusable fallback credentials
+      ansible.mysql.mysql_db:
+        login_user: 'invalid_fallback_user'
+        login_password: 'invalid_fallback_password'
+        login_host: '{{ mysql_host }}'
+        login_port: '{{ mysql_primary_port }}'
+        check_implicit_admin: true
+        name: implicit_admin_test
+        state: present
+      register: implicit_admin_create
+
+    - name: Implicit admin | Assert database creation succeeded
+      ansible.builtin.assert:
+        that:
+          - implicit_admin_create is changed
+
+    - name: Implicit admin | Verify the database exists
+      ansible.mysql.mysql_query:
+        login_user: 'invalid_fallback_user'
+        login_password: 'invalid_fallback_password'
+        login_host: '{{ mysql_host }}'
+        login_port: '{{ mysql_primary_port }}'
+        check_implicit_admin: true
+        query: "SHOW DATABASES LIKE 'implicit_admin_test'"
+      register: implicit_admin_database
+
+    - name: Implicit admin | Assert the database exists
+      ansible.builtin.assert:
+        that:
+          - implicit_admin_database.query_result[0] | length == 1
+
+    - name: Implicit admin | Dump the database with unusable fallback credentials
+      ansible.mysql.mysql_db:
+        login_user: 'invalid_fallback_user'
+        login_password: 'invalid_fallback_password'
+        login_host: '{{ mysql_host }}'
+        login_port: '{{ mysql_primary_port }}'
+        check_implicit_admin: true
+        name: implicit_admin_test
+        state: dump
+        target: '/tmp/implicit_admin_test.sql'
+        dump_extra_args: "{{ '--set-gtid-purged=OFF' if db_engine == 'mysql' else '' }}"
+      register: implicit_admin_dump
+
+    - name: Implicit admin | Assert the dump client used root without a password
+      ansible.builtin.assert:
+        that:
+          - implicit_admin_dump is changed
+          - implicit_admin_dump.executed_commands[0] is search("--user=root --password=''")
+
+    - name: Implicit admin | Remove the database with unusable fallback credentials
+      ansible.mysql.mysql_db:
+        login_user: 'invalid_fallback_user'
+        login_password: 'invalid_fallback_password'
+        login_host: '{{ mysql_host }}'
+        login_port: '{{ mysql_primary_port }}'
+        check_implicit_admin: true
+        name: implicit_admin_test
+        state: absent
+
+    - name: Implicit admin | Import the database with unusable fallback credentials
+      ansible.mysql.mysql_db:
+        login_user: 'invalid_fallback_user'
+        login_password: 'invalid_fallback_password'
+        login_host: '{{ mysql_host }}'
+        login_port: '{{ mysql_primary_port }}'
+        check_implicit_admin: true
+        name: implicit_admin_test
+        state: import
+        target: '/tmp/implicit_admin_test.sql'
+      register: implicit_admin_import
+
+    - name: Implicit admin | Assert the import client used root without a password
+      ansible.builtin.assert:
+        that:
+          - implicit_admin_import is changed
+          - implicit_admin_import.executed_commands[-1] is search("--user=root --password=''")
+
+  always:
+    - name: Implicit admin | Remove the test database
+      ansible.mysql.mysql_db:
+        login_user: '{{ mysql_user }}'
+        login_password: '{{ mysql_password }}'
+        login_host: '{{ mysql_host }}'
+        login_port: '{{ mysql_primary_port }}'
+        check_implicit_admin: true
+        name: implicit_admin_test
+        state: absent
+
+    - name: Implicit admin | Remove the test dump
+      ansible.builtin.file:
+        path: '/tmp/implicit_admin_test.sql'
+        state: absent
+
+    - name: Implicit admin | Restore the root TCP account password
+      ansible.mysql.mysql_user:
+        login_user: '{{ mysql_user }}'
+        login_password: '{{ mysql_password }}'
+        login_host: '{{ mysql_host }}'
+        login_port: '{{ mysql_primary_port }}'
+        check_implicit_admin: true
+        name: root
+        host: '%'
+        password: '{{ mysql_password }}'
