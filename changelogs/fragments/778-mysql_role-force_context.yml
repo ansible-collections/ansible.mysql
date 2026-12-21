@@ -1,0 +1,2 @@
+minor_changes:
+  - mysql_role - add the ``force_context`` option to run the role statements with the ``mysql`` database as context, so binlog and replication filters on ``mysql`` apply to them, as ``mysql_user`` already allows (https://github.com/ansible-collections/ansible.mysql/issues/778).
