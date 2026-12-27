@@ -3,8 +3,11 @@
 from __future__ import (absolute_import, division, print_function)
 __metaclass__ = type
 
+from unittest.mock import MagicMock, patch
+
 import pytest
 
+from ansible_collections.ansible.mysql.plugins.module_utils import user as user_utils
 from ansible_collections.ansible.mysql.plugins.module_utils.user import (
     handle_grant_on_col,
     has_grant_on_col,
@@ -131,3 +134,40 @@ def test_privileges_unpack(priv, mode, column_case_sensitive, ensure_usage, expe
 def test_privileges_unpack_column_grant_does_not_leak(priv, expected):
     """Column-level grants must not add privileges to earlier table-level entries."""
     assert privileges_unpack(priv, 'NONE', True) == expected
+
+
+@pytest.mark.parametrize('check_mode', [False, True])
+@pytest.mark.parametrize(
+    'password_expire,interval,current_lifetime,expired,changed',
+    [
+        ('never', None, -1, False, True),
+        ('default', None, 0, False, True),
+        ('interval', 10, 0, False, True),
+        ('now', None, -1, False, True),
+        ('never', None, 0, False, False),
+        ('now', None, -1, True, False),
+    ]
+)
+def test_user_mod_password_expire(check_mode, password_expire, interval,
+                                  current_lifetime, expired, changed):
+    """Check mode reports the same result as a real run, without changing anything."""
+    impl = MagicMock()
+    impl.__name__ = 'mysql'
+    impl.get_tls_requires.return_value = None
+
+    with patch.object(user_utils, 'get_user_implementation', return_value=impl), \
+            patch.object(user_utils, 'get_password_expiration_policy', return_value=current_lifetime), \
+            patch.object(user_utils, 'is_password_expired', return_value=expired), \
+            patch.object(user_utils, 'get_attribute_support', return_value=False), \
+            patch.object(user_utils, 'set_password_expire') as set_password_expire:
+        result = user_utils.user_mod(
+            cursor=MagicMock(), user='bob', host='localhost', host_all=False,
+            password=None, encrypted=False, plugin=None, plugin_hash_string=None,
+            plugin_auth_string=None, salt=None, new_priv=None, append_privs=False,
+            subtract_privs=False, attributes=None, tls_requires=None,
+            module=MagicMock(check_mode=check_mode),
+            password_expire=password_expire, password_expire_interval=interval)
+
+    assert result['changed'] is changed
+    assert result['password_changed'] is changed
+    assert set_password_expire.called is (changed and not check_mode)
