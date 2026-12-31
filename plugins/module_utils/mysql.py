@@ -84,6 +84,19 @@ def parse_from_mysql_config_file(cnf):
     return cp
 
 
+_SSL_CONFIG_KEYS = ('ssl-ca', 'ssl-capath', 'ssl-cert', 'ssl-key', 'ssl-password', 'ssl-cipher')
+
+
+def _config_file_has_ssl(config_file):
+    try:
+        cp = parse_from_mysql_config_file(config_file)
+        if not cp or not cp.has_section('client'):
+            return False
+        return any(cp.has_option('client', key) and cp.get('client', key, raw=True) for key in _SSL_CONFIG_KEYS)
+    except Exception:
+        return False
+
+
 def mysql_connect(module, login_user=None, login_password=None, config_file='', ssl_cert=None,
                   ssl_key=None, ssl_ca=None, db=None, connect_timeout=30,
                   autocommit=False, config_overrides_defaults=False, check_hostname=None):
@@ -134,7 +147,13 @@ def mysql_connect_raw(module, login_user=None, login_password=None, config_file=
                         module.fail_json(msg='To use config_overrides_defaults, '
                                              'it needs Python 3.5+ as the default interpreter on a target host')
 
-    if ssl_ca is not None or ssl_key is not None or ssl_cert is not None or check_hostname is not None:
+    if (
+        ssl_ca is not None
+        or ssl_key is not None
+        or ssl_cert is not None
+        or check_hostname
+        or (check_hostname is False and 'read_default_file' in config and _config_file_has_ssl(config_file))
+    ):
         config['ssl'] = {}
 
     if module.params['login_unix_socket']:
@@ -159,7 +178,7 @@ def mysql_connect_raw(module, login_user=None, login_password=None, config_file=
         config['database'] = db
     if connect_timeout is not None:
         config['connect_timeout'] = connect_timeout
-    if check_hostname is not None:
+    if check_hostname is not None and 'ssl' in config:
         if get_connector_name(mysql_driver) == 'pymysql':
             version_tuple = (n for n in mysql_driver.__version__.split('.') if n != 'None')
             if reduce(lambda x, y: int(x) * 100 + int(y), version_tuple) >= 711:
