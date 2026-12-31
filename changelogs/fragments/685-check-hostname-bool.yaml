@@ -1,0 +1,2 @@
+bugfixes:
+  - "mysql module_utils - evaluated ``check_hostname`` as a boolean before enabling SSL in ``mysql_connect`` so setting ``check_hostname: false`` without SSL options does not force an SSL connection (https://github.com/ansible-collections/ansible.mysql/issues/685)."
